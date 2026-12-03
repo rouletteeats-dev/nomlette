@@ -3615,7 +3615,14 @@
    ],
    "addr": "566 Swanston St, Carlton",
    "lat": -37.8025,
-   "lng": 144.9635
+   "lng": 144.9635,
+   "photo": "cafe-carlton-1.jpg",
+   "photos": [
+    "cafe-carlton-1.jpg",
+    "cafe-carlton-2.jpg",
+    "cafe-carlton-3.jpg"
+   ],
+   "credit": "Photo: Cafe Carlton"
   }
  ],
  "events": [
