@@ -100,7 +100,7 @@ h1,h2,h3,h4,p{margin:0}
 .kicker{font:500 12px/1 var(--font-body);letter-spacing:.24em;text-transform:uppercase;opacity:.9}
 .hero h1{font-size:clamp(84px,15.5vw,230px);line-height:.86;margin:18px 0 22px;text-wrap:balance}
 .hero .sub{max-width:440px;margin:0 auto 34px;font-size:clamp(15.5px,1.5vw,17.5px);line-height:1.45}
-.search{max-width:680px;margin:0 auto;background:var(--cream);color:#2A1A12;border-radius:999px;display:grid;grid-template-columns:1fr 1fr auto;align-items:center;padding:7px 7px 7px 10px;box-shadow:0 18px 44px rgba(0,0,0,.35);text-align:left}
+.search{max-width:860px;margin:0 auto;background:var(--cream);color:#2A1A12;border-radius:999px;display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;padding:7px 7px 7px 10px;box-shadow:0 18px 44px rgba(0,0,0,.35);text-align:left}
 .fld{position:relative;padding:8px 24px 8px 22px;border-right:1px solid #E3CDBB;min-width:0}
 .fld:last-of-type{border-right:0}
 .fld label{display:block;font:600 12px/1 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:#6B5446;margin-bottom:5px}
@@ -227,6 +227,12 @@ h1,h2,h3,h4,p{margin:0}
 .switch::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .switch[aria-checked=true]{background:var(--act-bg)}
 .switch[aria-checked=true]::after{transform:translateX(22px);background:var(--act-fg)}
+.near-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.near-btn{display:inline-flex;align-items:center;gap:7px}.near-btn .ic{width:16px;height:16px}
+.near-btn[aria-busy=true]{opacity:.65;pointer-events:none}
+.km-row{display:flex;flex-wrap:wrap;gap:6px}.km-row[hidden]{display:none}
+.near-note{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.c-dist{color:var(--head);font-weight:600}
 .sub-toggle{font-weight:600;font-size:13px;color:var(--head);display:inline-flex;align-items:center;gap:6px}
 .sub-toggle:hover{text-decoration:underline}
 .sub-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -616,6 +622,7 @@ a.ev-link:hover{border-color:var(--head);transform:translateY(-2px)}
       <form class="search" id="hero-form" aria-label="Find a spot">
         <div class="fld"><label for="h-vibe">Vibe</label><select id="h-vibe"></select></div>
         <div class="fld"><label for="h-budget">Budget</label><select id="h-budget"></select></div>
+        <div class="fld"><label for="h-where">Where</label><select id="h-where"><option value="any">Anywhere</option><option value="near">Near me</option></select></div>
         <button class="go" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg><span class="roll">Let’s munch</span></button>
       </form>
     </div>
@@ -677,7 +684,20 @@ a.ev-link:hover{border-color:var(--head);transform:translateY(-2px)}
             </div>
             <div>
               <div class="lbl-row">
-                <p class="lbl" id="l-subs">Suburbs</p>
+                <p class="lbl" id="l-loc">Location</p>
+              </div>
+              <div class="near-row" role="group" aria-labelledby="l-loc">
+                <button class="pill near-btn" type="button" data-act="near" aria-pressed="false" id="near-btn"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span>Near me</span></button>
+                <div class="km-row" id="km-row" role="group" aria-label="How far" hidden>
+                  <button class="pill sm" type="button" data-act="km" data-km="1" aria-pressed="false">1 km</button>
+                  <button class="pill sm" type="button" data-act="km" data-km="3" aria-pressed="true">3 km</button>
+                  <button class="pill sm" type="button" data-act="km" data-km="5" aria-pressed="false">5 km</button>
+                  <button class="pill sm" type="button" data-act="km" data-km="10" aria-pressed="false">10 km</button>
+                </div>
+              </div>
+              <p class="near-note" id="near-note">Your browser will ask first. Your location is only used on your device to find nearby spots — it’s never sent or saved.</p>
+              <div class="lbl-row" style="margin-top:16px">
+                <p class="lbl" id="l-subs">Or pick suburbs</p>
                 <button class="sub-toggle" type="button" data-act="subs-toggle" aria-expanded="false" aria-controls="sub-chips" id="subs-btn">Show suburbs +</button>
               </div>
               <div class="sub-chips" id="sub-chips" role="group" aria-labelledby="l-subs" hidden></div>
@@ -1017,7 +1037,37 @@ function statusOf(s, t) {
 /* ---------- State ---------- */
 var SUBS = BASE.suburbs || {};
 var BASE_SPOTS = (BASE.spots || []).slice();
-var F = { vibe: 'any', budget: 'any', open: false, subs: [], tag: '', q: '' };
+var F = { vibe: 'any', budget: 'any', open: false, subs: [], tag: '', q: '', near: false, km: 3 };
+/* ---------- Near me: the browser's location stays on this device; it is only used to measure distance ---------- */
+var NEAR = null;
+function kmFrom(s) {
+  if (!NEAR || !s._ll) return null;
+  var r = Math.PI / 180, a = s._ll, dLat = (a[0] - NEAR.lat) * r, dLng = (a[1] - NEAR.lng) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(NEAR.lat * r) * Math.cos(a[0] * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+function distText(s) {
+  if (!F.near) return '';
+  var d = kmFrom(s); if (d == null) return '';
+  if (d < 1) return Math.max(100, Math.round(d * 10) * 100) + ' m away';
+  return (d < 10 ? d.toFixed(1) : Math.round(d)) + ' km away';
+}
+function locate(done) {
+  var btn = $('#near-btn');
+  if (!navigator.geolocation) { toast('Your browser can’t share location. Pick suburbs instead.'); done(false); return; }
+  btn.setAttribute('aria-busy', 'true'); $('#near-btn span').textContent = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    btn.removeAttribute('aria-busy'); $('#near-btn span').textContent = 'Near me';
+    var lat = pos.coords.latitude, lng = pos.coords.longitude;
+    NEAR = { lat: lat, lng: lng };
+    if (kmFrom({ _ll: [-37.8136, 144.9631] }) > 60) { NEAR = null; toast('nomlette only covers Melbourne for now, so we’re showing all spots.'); done(false); return; }
+    F.near = true; F.subs = []; done(true);
+  }, function (err) {
+    btn.removeAttribute('aria-busy'); $('#near-btn span').textContent = 'Near me';
+    toast(err && err.code === 1 ? 'Location is turned off for this site. Allow it in your browser settings, or pick suburbs instead.' : 'Couldn’t find your location. Try again, or pick suburbs instead.');
+    done(false);
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+}
 /* phones show fewer cards at a time so the other sections stay close */
 function isPhone() { try { return window.matchMedia('(max-width: 760px)').matches; } catch (e) { return false; } }
 function pageSize() { return isPhone() ? 4 : 6; }
@@ -1096,8 +1146,9 @@ function filtered(t) {
     if (F.subs.length && F.subs.indexOf(s.suburb) < 0) return false;
     if (q && s._hay.indexOf(q) < 0) return false;
     if (F.open && !statusOf(s, t).open) return false;
+    if (F.near && NEAR) { s._km = kmFrom(s); if (s._km > F.km) return false; }
     return true;
-  });
+  }).sort(function (a, b) { return F.near && NEAR ? a._km - b._km : 0; });
 }
 function dirUrl(s) {
   return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.name + ', ' + (s.addr || s.suburb) + ' VIC, Australia');
@@ -1147,7 +1198,7 @@ function cardHTML(s, st, o) {
     '<button class="heart" type="button" data-act="fav" data-id="' + esc(s.id) + '" aria-pressed="' + fav + '" aria-label="' +
     (fav ? 'Remove ' : 'Save ') + esc(s.name) + (fav ? ' from saved' : ' to saved') + '">' + ic('heart') + '</button>' +
     '<div class="c-body"><h3 class="c-name"><button type="button" data-act="open" data-id="' + esc(s.id) + '">' + esc(s.name) + '</button></h3>' +
-    '<p class="c-meta">' + esc(s.suburb) + (s.cuisine ? ' · ' + esc(s.cuisine) : '') + '</p>' +
+    '<p class="c-meta">' + (distText(s) ? '<span class="c-dist">' + esc(distText(s)) + '</span> · ' + esc(s.suburb) : esc(s.suburb) + (s.cuisine ? ' · ' + esc(s.cuisine) : '')) + '</p>' +
     (s.price ? '<p class="c-price">' + esc(s.price) + '</p>' : '') +
     (o.compact ? '<p class="c-stat' + (st.open ? '' : ' shut') + '"><i class="dot"></i>' + (st.open ? 'Likely open' : 'Likely closed') + (st.text ? ' · ' + esc(st.text) : '') + '</p>' : '') +
     (o.note && NOTES[s.id] ? '<p class="c-note">' + esc(NOTES[s.id]) + '</p>' : '') +
@@ -1161,9 +1212,12 @@ function renderPopular(t) {
 function renderResults() {
   var t = melNow(), list = filtered(t), n = list.length, box = $('#results');
   LAST = list;
-  $('#count').textContent = n + ' spot' + (n === 1 ? '' : 's') + ' · Melbourne';
+  $('#count').textContent = n + ' spot' + (n === 1 ? '' : 's') + (F.near && NEAR ? ' within ' + F.km + ' km' : ' · Melbourne');
   if (!n) {
-    box.innerHTML = '<div class="empty"><b>Nothing matches that combo.</b>Try a different vibe or budget' +
+    var wider = { 1: 3, 3: 5, 5: 10, 10: 20 }[F.km];
+    if (F.near && NEAR) box.innerHTML = '<div class="empty"><b>Nothing within ' + F.km + ' km.</b>Try going a little further, or loosen a filter.<br>' +
+      (wider ? '<button class="btn btn-red" type="button" data-act="km" data-km="' + wider + '">Widen to ' + wider + ' km</button>' : '<button class="btn btn-red" type="button" data-act="reset">Clear filters</button>') + '</div>';
+    else box.innerHTML = '<div class="empty"><b>Nothing matches that combo.</b>Try a different vibe or budget' +
       (F.open ? ', or turn off “likely open now only”' : '') + '.<br><button class="btn btn-red" type="button" data-act="reset">Clear filters</button></div>';
     $('#more').hidden = true;
   } else {
@@ -1222,6 +1276,10 @@ function syncControls() {
     b.setAttribute('aria-pressed', String(catActive(c)));
   });
   var sw = $('#open-sw'); sw.setAttribute('aria-checked', String(F.open));
+  $('#near-btn').setAttribute('aria-pressed', String(!!(F.near && NEAR)));
+  $('#km-row').hidden = !(F.near && NEAR);
+  $$('#km-row .pill').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.km === F.km)); });
+  $('#h-where').value = F.near && NEAR ? 'near' : 'any';
   $('#h-vibe').value = F.vibe; $('#h-budget').value = F.budget;
   if ($('#q').value !== F.q) $('#q').value = F.q;
   updateSubsBtn();
@@ -1296,7 +1354,7 @@ function modalHTML(s, fromSpin) {
     '<div class="m-body fade-in">' +
     (vch ? '<div class="vchips">' + vch + '</div>' : '') +
     '<h2 class="m-title" id="m-title">' + esc(s.name) + (s.new ? ' <span class="vchip" style="vertical-align:middle;background:var(--lime);color:var(--ink)">New</span>' : '') + '</h2>' +
-    '<p class="m-meta">' + esc(s.suburb) + (s.cuisine ? ' · ' + esc(s.cuisine) : '') + '</p>' +
+    '<p class="m-meta">' + esc(s.suburb) + (s.cuisine ? ' · ' + esc(s.cuisine) : '') + (distText(s) ? ' · <span class="c-dist">' + esc(distText(s)) + '</span>' : '') + '</p>' +
     '<p class="m-status' + (st.open ? '' : ' shut') + '"><i class="dot"></i><b>' + (st.open ? 'Likely open now' : 'Likely closed') + '</b>' + (st.text ? ' · ' + esc(st.text) : '') + '</p>' +
     (s.desc ? '<p class="m-desc">' + esc(s.desc) + '</p>' : '') +
     (info ? '<div class="m-info">' + info + '</div>' : '') +
@@ -1475,6 +1533,9 @@ function renderMarkers(list) {
     m.addTo(MARK); MK[s.id] = m;
     try { var el = m.getElement(); if (el) el.setAttribute('aria-label', s.name + ', ' + s.suburb); } catch (e) { /* ignore */ }
   });
+  if (F.near && NEAR && L.circleMarker) {
+    try { L.circleMarker([NEAR.lat, NEAR.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#4D6B94', fillOpacity: 1, interactive: false }).addTo(MARK); } catch (e) { /* ignore */ }
+  }
   fitResults(false);
 }
 function fitResults(anim) {
@@ -1482,6 +1543,7 @@ function fitResults(anim) {
   if (!mapSized()) { NEED_FIT = true; return; }
   NEED_FIT = false;
   var pts = LAST.map(function (s) { return s._ll; });
+  if (F.near && NEAR) pts.push([NEAR.lat, NEAR.lng]);
   if (!pts.length) { MAP.setView([-37.8136, 144.9631], 12, { animate: false }); return; }
   if (pts.length === 1) { MAP.setView(pts[0], 15, { animate: !!anim && !reduced() }); return; }
   MAP.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 15, animate: !!anim && !reduced() });
@@ -2016,12 +2078,14 @@ document.addEventListener('click', function (e) {
     case 'budget': F.budget = F.budget === t.dataset.b ? 'any' : t.dataset.b; update(); break;
     case 'open-toggle': F.open = !F.open; update(); break;
     case 'subs-toggle': $('#sub-chips').hidden = !$('#sub-chips').hidden; updateSubsBtn(); break;
-    case 'sub': var i = F.subs.indexOf(t.dataset.sub); if (i > -1) F.subs.splice(i, 1); else F.subs.push(t.dataset.sub); update(); break;
+    case 'sub': var i = F.subs.indexOf(t.dataset.sub); if (i > -1) F.subs.splice(i, 1); else F.subs.push(t.dataset.sub); F.near = false; update(); break;
+    case 'near': if (F.near && NEAR) { F.near = false; update(); } else locate(function (ok) { update(); if (ok) toast('Showing spots within ' + F.km + ' km of you, closest first.'); }); break;
+    case 'km': F.km = +t.dataset.km || 3; F.near = !!NEAR; update(); break;
     case 'spin': spin(t); break;
     case 'spin-cta': scrollToEl('#find'); setTimeout(function () { spin($('#spin')); }, reduced() ? 0 : 600); break;
     case 'saved-spin': spin(t, FAVS.map(byId).filter(Boolean)); break;
     case 'more': PAGE += pageSize(); renderResults(); break;
-    case 'reset': resetFilters(); update(); break;
+    case 'reset': resetFilters(); F.near = false; update(); break;
     case 'view': setView(t.dataset.view); break;
     case 'zoom-results': fitResults(true); break;
     case 'open': openModal(id, false); selectSpot(id, { popup: false }); break;
@@ -2066,11 +2130,15 @@ document.addEventListener('click', function (e) {
 if ($('#city-btn')) $('#city-btn').addEventListener('click', function () { setCityMenu($('#city-menu').hidden); });
 $('#hero-form').addEventListener('submit', function (e) {
   e.preventDefault();
-  var v = $('#h-vibe').value, b = $('#h-budget').value;
-  resetFilters(); F.vibe = v; F.budget = b; update();
+  var v = $('#h-vibe').value, b = $('#h-budget').value, w = $('#h-where').value;
   var go = $('#hero-form .go');
-  if (!filtered(melNow()).length) { scrollToEl('#find'); toast('Nothing matches that combo yet. Try another vibe or budget.'); return; }
-  spin(go);
+  function run() {
+    resetFilters(); F.vibe = v; F.budget = b; update();
+    if (!filtered(melNow()).length) { scrollToEl('#find'); toast(F.near && NEAR ? 'Nothing like that within ' + F.km + ' km. Try widening the distance.' : 'Nothing matches that combo yet. Try another vibe or budget.'); return; }
+    spin(go);
+  }
+  if (w === 'near' && !NEAR) { locate(function () { run(); }); return; }
+  F.near = w === 'near'; run();
 });
 $('#q').addEventListener('input', function (e) {
   clearTimeout(searchTimer);
