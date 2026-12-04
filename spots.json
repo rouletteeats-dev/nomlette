@@ -3623,6 +3623,34 @@
     "cafe-carlton-3.jpg"
    ],
    "credit": "Photo: Cafe Carlton"
+  },
+  {
+   "id": "hoppy-dumpling",
+   "name": "Hoppy Dumpling",
+   "suburb": "South Yarra",
+   "type": "rest",
+   "vibe": [
+    "casual",
+    "group"
+   ],
+   "budget": "mid",
+   "cuisine": "Dongbei Chinese",
+   "price": "~$20–$35 pp",
+   "sched": "ld",
+   "desc": "Thick-skinned northern Chinese dumplings with beer and tea, on Chapel Street.",
+   "tags": [
+    "Dumplings",
+    "New 2026"
+   ],
+   "addr": "G015/670 Chapel St, South Yarra",
+   "new": true,
+   "photo": "hoppy-dumpling-1.jpg",
+   "photos": [
+    "hoppy-dumpling-1.jpg",
+    "hoppy-dumpling-2.jpg",
+    "hoppy-dumpling-3.jpg"
+   ],
+   "credit": "Photo: Hoppy Dumpling"
   }
  ],
  "events": [
