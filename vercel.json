@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/preview.html", "destination": "/", "permanent": true },
+    { "source": "/preview", "destination": "/", "permanent": true }
+  ]
+}

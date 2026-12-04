@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /preview.html
+Allow: /
+
+Sitemap: https://nomlette.com.au/sitemap.xml
